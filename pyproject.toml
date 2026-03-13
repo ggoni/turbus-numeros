@@ -1,0 +1,10 @@
+[project]
+name = "turbus-numeros"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pymupdf>=1.27.2",
+    "streamlit>=1.55.0",
+]
