@@ -13,6 +13,23 @@ uv run streamlit run app.py
 3. Marca cada cupón como usado/pendiente
 4. Al subir un nuevo PDF, los registros anteriores persisten en SQLite
 
+## Consulta de data histórica
+
+Desde la UI, usa los filtros de estado (Usado/Pendiente) para ver el historial.
+
+Desde terminal:
+
+```bash
+# Ver todos los cupones y su estado
+sqlite3 cuponeras.db "SELECT numero_cupon, origen, destino, usado, fecha_uso FROM cupones ORDER BY numero"
+
+# Solo usados
+sqlite3 cuponeras.db "SELECT numero_cupon, origen, destino, fecha_uso FROM cupones WHERE usado = 1"
+
+# Solo pendientes
+sqlite3 cuponeras.db "SELECT numero_cupon, origen, destino FROM cupones WHERE usado = 0"
+```
+
 ## Stack
 
 - **Streamlit** — UI
