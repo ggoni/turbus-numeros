@@ -63,6 +63,9 @@ if stats["total"] > 0:
     elif filtro_estado == "Usado":
         filtered = [c for c in filtered if c["usado"]]
 
+    # Pendientes primero, ordenados por nº cupón ascendente
+    filtered.sort(key=lambda c: (c["usado"], int(c["numero_cupon"])))
+
     # --- Ticket cards ---
     for c in filtered:
         usado = bool(c["usado"])
