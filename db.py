@@ -24,10 +24,17 @@ def _conn() -> sqlite3.Connection:
             precio_total INTEGER NOT NULL,
             usado INTEGER NOT NULL DEFAULT 0,
             fecha_uso TEXT,
+            nota TEXT NOT NULL DEFAULT '',
             fecha_ingreso TEXT NOT NULL
         )
         """
     )
+    # Migrate: add nota column if missing
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(cupones)").fetchall()}
+    if "nota" not in cols:
+        conn.execute("ALTER TABLE cupones ADD COLUMN nota TEXT NOT NULL DEFAULT ''")
+        conn.commit()
+
     conn.commit()
     return conn
 
@@ -79,12 +86,12 @@ def get_all_cupones() -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def toggle_usado(numero_cupon: str, usado: bool) -> None:
-    """Mark a coupon as used or pending."""
+def toggle_usado(numero_cupon: str, usado: bool, fecha_uso: str | None = None, nota: str = "") -> None:
+    """Mark a coupon as used or pending, with optional date and note."""
     conn = _conn()
     conn.execute(
-        "UPDATE cupones SET usado = ?, fecha_uso = ? WHERE numero_cupon = ?",
-        (int(usado), datetime.now().isoformat() if usado else None, numero_cupon),
+        "UPDATE cupones SET usado = ?, fecha_uso = ?, nota = ? WHERE numero_cupon = ?",
+        (int(usado), fecha_uso if usado else None, nota if usado else "", numero_cupon),
     )
     conn.commit()
     conn.close()

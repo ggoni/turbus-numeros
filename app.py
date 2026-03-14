@@ -1,6 +1,7 @@
 """Turbus Cuponera Manager — Streamlit UI."""
 
 import tempfile
+from datetime import date, datetime
 from pathlib import Path
 
 import streamlit as st
@@ -74,18 +75,25 @@ if stats["total"] > 0:
         label = f"{icon} Cupón {c['numero']} — {sentido}"
 
         with st.expander(label, expanded=not usado):
-            col1, col2, col3 = st.columns([2, 2, 1])
+            col1, col2 = st.columns([3, 2])
             with col1:
                 st.text(f"Nº cupón: {c['numero_cupon']}")
                 st.text(f"Clave:    {c['clave']}")
-            with col2:
                 st.text(f"Reserva:  {c['cuponera_reserva']}")
-                if c["fecha_uso"]:
-                    st.text(f"Usado:    {c['fecha_uso'][:10]}")
-            with col3:
-                btn_label = "Marcar pendiente" if usado else "Marcar usado"
-                if st.button(btn_label, key=c["numero_cupon"]):
-                    toggle_usado(c["numero_cupon"], not usado)
-                    st.rerun()
+                if usado and c["nota"]:
+                    st.text(f"Nota:     {c['nota']}")
+            with col2:
+                if usado:
+                    if c["fecha_uso"]:
+                        st.text(f"Usado:    {c['fecha_uso'][:10]}")
+                    if st.button("Marcar pendiente", key=c["numero_cupon"]):
+                        toggle_usado(c["numero_cupon"], False)
+                        st.rerun()
+                else:
+                    fecha = st.date_input("Fecha de uso", value=date.today(), key=f"fecha_{c['numero_cupon']}")
+                    nota = st.text_input("Nota (opcional)", key=f"nota_{c['numero_cupon']}")
+                    if st.button("Marcar usado", key=c["numero_cupon"]):
+                        toggle_usado(c["numero_cupon"], True, fecha.isoformat(), nota)
+                        st.rerun()
 else:
     st.info("Sube una cuponera PDF para comenzar.")
