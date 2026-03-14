@@ -79,7 +79,6 @@ if stats["total"] > 0:
             with col1:
                 st.text(f"Nº cupón: {c['numero_cupon']}")
                 st.text(f"Clave:    {c['clave']}")
-                st.text(f"Reserva:  {c['cuponera_reserva']}")
                 if usado and c["nota"]:
                     st.text(f"Nota:     {c['nota']}")
             with col2:
