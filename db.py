@@ -107,3 +107,13 @@ def get_stats() -> dict:
     ).fetchone()[0]
     conn.close()
     return {"total": total, "usados": usados, "pendientes": total - usados, "cuponeras": reservas}
+
+
+def delete_cuponera(reserva: str) -> int:
+    """Delete all coupons for a given reserva. Returns count deleted."""
+    conn = _conn()
+    cur = conn.execute("DELETE FROM cupones WHERE cuponera_reserva = ?", (reserva,))
+    count = cur.rowcount
+    conn.commit()
+    conn.close()
+    return count

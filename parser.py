@@ -1,5 +1,6 @@
-"""PDF parser for Turbus cuponera."""
+"""PDF parser for Turbus/Pullman cuponera."""
 
+import io
 import re
 from dataclasses import dataclass
 
@@ -27,11 +28,33 @@ class Cuponera:
     cupones: list[Cupon]
 
 
+def _ocr_text(path: str) -> str:
+    """Extract text via OCR for image-based PDFs."""
+    import pytesseract
+    from PIL import Image
+
+    doc = fitz.open(path)
+    parts = []
+    for page in doc:
+        for img in page.get_images(full=True):
+            xref = img[0]
+            base_img = doc.extract_image(xref)
+            image = Image.open(io.BytesIO(base_img["image"]))
+            parts.append(pytesseract.image_to_string(image))
+    doc.close()
+    return "\n".join(parts)
+
+
 def parse_pdf(path: str) -> Cuponera:
-    """Extract all coupons from a Turbus cuponera PDF."""
+    """Extract all coupons from a Turbus or Pullman cuponera PDF."""
     doc = fitz.open(path)
     text = "\n".join(page.get_text() for page in doc)
     doc.close()
+
+    # Image-only PDF → OCR fallback
+    if len(text.strip()) < 30:
+        text = _ocr_text(path)
+        return _parse_pullman(text)
 
     transaccion = _extract(r"N°\s*TRANSACCI[OÓ]N:\s*(\d+)", text)
     reserva = _extract(r"N°\s*DE\s*RESERVA:\s*(\S+)", text)
@@ -56,6 +79,46 @@ def parse_pdf(path: str) -> Cuponera:
 def _extract(pattern: str, text: str) -> str:
     m = re.search(pattern, text)
     return m.group(1).strip() if m else ""
+
+
+def _parse_pullman(text: str) -> Cuponera:
+    """Parse image-OCR output from a Pullman Costa cuponera."""
+    # Extract coupon codes: MOT + up to 12 alphanumeric/space chars, then strip spaces
+    raw_codes = re.findall(r"MOT[A-Z0-9 ]{7,12}", text, re.IGNORECASE)
+    coupon_codes = [re.sub(r"[\s,]+", "", c).upper() for c in raw_codes]
+    # Reservation: MC followed by digits
+    reserva_m = re.search(r"MC\d{10,}", text, re.IGNORECASE)
+    reserva = reserva_m.group(0).upper() if reserva_m else "PULLMAN"
+    # RUT: first occurrence of XX.XXX.XXX-X pattern
+    rut_m = re.search(r"\d{1,2}\.\d{3}\.\d{3}[-.]\d", text)
+    rut = rut_m.group(0) if rut_m else ""
+    # Passenger: first GERMAN ... line
+    name_m = re.search(r"(GERMAN\s+\S+)", text, re.IGNORECASE)
+    pasajero = name_m.group(1).strip() if name_m else ""
+    # Date of issue
+    date_m = re.search(r"(\d{2}/\d{2}/\d{4})", text)
+    fecha_emision = date_m.group(1) if date_m else ""
+
+    cupones = [
+        Cupon(
+            numero=i + 1,
+            origen="Santiago",
+            destino="Quilpué",
+            numero_cupon=code.upper(),
+            clave=code.upper(),
+        )
+        for i, code in enumerate(coupon_codes)
+    ]
+    return Cuponera(
+        empresa="Pullman Costa",
+        transaccion=fecha_emision,
+        reserva=reserva,
+        pasajero=pasajero,
+        rut=rut,
+        cantidad=len(cupones),
+        precio=0,
+        cupones=cupones,
+    )
 
 
 def _parse_cupones(text: str) -> list[Cupon]:

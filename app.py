@@ -1,33 +1,37 @@
 """Turbus Cuponera Manager — Streamlit UI."""
 
 import tempfile
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 
 import streamlit as st
 
-from db import get_all_cupones, get_stats, toggle_usado, upsert_cuponera
+from db import delete_cuponera, get_all_cupones, get_stats, toggle_usado, upsert_cuponera
 from parser import parse_pdf
 
 st.set_page_config(page_title="Cuponera Turbus", page_icon="🚌", layout="wide")
 st.title("🚌 Cuponera Turbus")
 
 # --- Upload PDF ---
-uploaded = st.file_uploader("Sube una cuponera PDF", type=["pdf"])
+uploaded = st.file_uploader("Sube una cuponera PDF (Turbus o Pullman)", type=["pdf"])
 
 if uploaded:
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
         tmp.write(uploaded.read())
         tmp_path = tmp.name
 
-    cuponera = parse_pdf(tmp_path)
+    with st.spinner("Procesando PDF…"):
+        cuponera = parse_pdf(tmp_path)
     Path(tmp_path).unlink()
 
-    new = upsert_cuponera(cuponera)
-    if new > 0:
-        st.success(f"Cuponera **{cuponera.reserva}** cargada: {new} cupones nuevos.")
+    if not cuponera.cupones:
+        st.error("No se pudieron extraer cupones del archivo. Verifica el PDF.")
     else:
-        st.info(f"Cuponera **{cuponera.reserva}** ya estaba registrada.")
+        new = upsert_cuponera(cuponera)
+        if new > 0:
+            st.success(f"Cuponera **{cuponera.reserva}** ({cuponera.empresa}) cargada: {new} cupones nuevos.")
+        else:
+            st.info(f"Cuponera **{cuponera.reserva}** ya estaba registrada (0 cupones nuevos).")
 
 # --- Stats ---
 stats = get_stats()
@@ -65,7 +69,7 @@ if stats["total"] > 0:
         filtered = [c for c in filtered if c["usado"]]
 
     # Pendientes primero, ordenados por nº cupón ascendente
-    filtered.sort(key=lambda c: (c["usado"], int(c["numero_cupon"])))
+    filtered.sort(key=lambda c: (c["usado"], int(c["numero_cupon"]) if c["numero_cupon"].isdigit() else 0))
 
     # --- Ticket cards ---
     for c in filtered:
@@ -94,5 +98,15 @@ if stats["total"] > 0:
                     if st.button("Marcar usado", key=c["numero_cupon"]):
                         toggle_usado(c["numero_cupon"], True, fecha.isoformat(), nota)
                         st.rerun()
+
+    # --- Eliminar cuponera ---
+    st.divider()
+    with st.expander("🗑️ Eliminar cuponera", expanded=False):
+        reserva_a_borrar = st.selectbox("Cuponera a eliminar", reservas, key="del_reserva")
+        if st.button("Eliminar registros", type="primary", key="btn_delete"):
+            n = delete_cuponera(reserva_a_borrar)
+            st.success(f"Se eliminaron {n} cupones de **{reserva_a_borrar}**.")
+            st.rerun()
+
 else:
     st.info("Sube una cuponera PDF para comenzar.")
